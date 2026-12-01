@@ -367,12 +367,16 @@ class AdminDashboardView(SidebarShell):
             )
             if not path:
                 return
-            export_csv(
-                path,
-                ["ID", "Date/Time", "Account", "Student ID", "Student Name", "Type", "Amount (INR)", "Balance After (INR)", "Related Account", "Note"],
-                rows,
-                ["transaction_id", "created_at", "account_number", "student_id", "name", "transaction_type", "amount", "balance_after", "related_account", "note"],
-            )
+            try:
+                export_csv(
+                    path,
+                    ["ID", "Date/Time", "Account", "Student ID", "Student Name", "Type", "Amount (INR)", "Balance After (INR)", "Related Account", "Note"],
+                    rows,
+                    ["transaction_id", "created_at", "account_number", "student_id", "name", "transaction_type", "amount", "balance_after", "related_account", "note"],
+                )
+            except OSError as exc:
+                messagebox.showerror("Export Failed", str(exc), parent=self)
+                return
             messagebox.showinfo("Exported", f"Transactions saved to:\n{path}", parent=self)
 
         make_button(
@@ -450,7 +454,7 @@ class AdminDashboardView(SidebarShell):
                 )
             except (ValueError, RuntimeError, sqlite3.Error) as exc:
                 err.configure(text=str(exc))
-                err.pack(fill="x", pady=(0, 8))
+                err.pack(fill="x", pady=(0, 8), before=grid)
                 return
             self._prefill_fee_student = ""
             self.refresh_current()
@@ -521,7 +525,8 @@ class AdminDashboardView(SidebarShell):
 
         err = tk.Label(card, text="", bg=ERROR_SOFT, fg=ERROR, font=(FONT_FAMILY, 9, "bold"), anchor="w", padx=10, pady=6)
 
-        tk.Label(card, text="Fee Type", bg=WHITE, fg=TEXT, font=(FONT_FAMILY, 9, "bold"), anchor="w").pack(fill="x")
+        first_lbl = tk.Label(card, text="Fee Type", bg=WHITE, fg=TEXT, font=(FONT_FAMILY, 9, "bold"), anchor="w")
+        first_lbl.pack(fill="x")
         t_e = ttk.Entry(card, width=38)
         t_e.insert(0, row["payment_type"])
         t_e.pack(fill="x", pady=(3, 8))
@@ -545,7 +550,7 @@ class AdminDashboardView(SidebarShell):
                 )
             except (ValueError, RuntimeError, sqlite3.Error) as exc:
                 err.configure(text=str(exc))
-                err.pack(fill="x", pady=(0, 8))
+                err.pack(fill="x", pady=(0, 8), before=first_lbl)
                 return
             win.destroy()
             self.refresh_current()
@@ -607,12 +612,16 @@ class AdminDashboardView(SidebarShell):
             )
             if not path:
                 return
-            export_csv(
-                path,
-                ["Expense ID", "Date/Time", "Student ID", "Student Name", "Course", "Category", "Amount (INR)", "Description"],
-                report["records"],
-                ["expense_id", "created_at", "student_id", "name", "course", "category", "amount", "description"],
-            )
+            try:
+                export_csv(
+                    path,
+                    ["Expense ID", "Date/Time", "Student ID", "Student Name", "Course", "Category", "Amount (INR)", "Description"],
+                    report["records"],
+                    ["expense_id", "created_at", "student_id", "name", "course", "category", "amount", "description"],
+                )
+            except OSError as exc:
+                messagebox.showerror("Export Failed", str(exc), parent=self)
+                return
             messagebox.showinfo("Exported", f"Expense report saved to:\n{path}", parent=self)
 
         make_button(row, "Apply", apply_month, variant="primary", padx=12, pady=6, font_size=9).pack(side="left")
@@ -701,12 +710,16 @@ class AdminDashboardView(SidebarShell):
             )
             if not path:
                 return
-            export_csv(
-                path,
-                ["Log ID", "Timestamp", "Admin", "Action", "Target Type", "Target ID", "Details"],
-                rows,
-                ["log_id", "created_at", "admin_username", "action", "target_type", "target_id", "details"],
-            )
+            try:
+                export_csv(
+                    path,
+                    ["Log ID", "Timestamp", "Admin", "Action", "Target Type", "Target ID", "Details"],
+                    rows,
+                    ["log_id", "created_at", "admin_username", "action", "target_type", "target_id", "details"],
+                )
+            except OSError as exc:
+                messagebox.showerror("Export Failed", str(exc), parent=self)
+                return
             messagebox.showinfo("Exported", f"Audit logs saved to:\n{path}", parent=self)
 
         make_button(

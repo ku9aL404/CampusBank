@@ -8,6 +8,8 @@ def _pdf_escape(text: str) -> str:
     safe = (
         str(text)
         .replace("\u20b9", "Rs. ")
+        .replace("\u2014", "-")
+        .replace("\u2013", "-")
         .encode("latin-1", errors="replace")
         .decode("latin-1")
     )
@@ -168,9 +170,9 @@ def generate_statement_pdf(statement: dict, filepath: str | Path) -> str:
     # Page 1 header & summaries
     p1 = new_page(1, f"Page 1 of {total_pages}")
     p1.rect(36, 680, 523, 76, fill_rgb=light_bg, stroke_rgb=border)
-    p1.text(48, 736, f"Account Holder: {account['name']}", size=11, bold=True, rgb=navy)
-    p1.text(48, 718, f"Student ID: {account['student_id']}    Course: {account['course']} (Year {account['year']})", size=9, rgb=muted)
-    p1.text(48, 700, f"Email: {account['email']}    Phone: {account['phone']}", size=9, rgb=muted)
+    p1.text(48, 736, f"Account Holder: {_clip(account['name'], 34)}", size=11, bold=True, rgb=navy)
+    p1.text(48, 718, f"Student ID: {account['student_id']}    Course: {_clip(account['course'], 24)} (Year {account['year']})", size=9, rgb=muted)
+    p1.text(48, 700, f"Email: {_clip(account['email'], 32)}    Phone: {account['phone']}", size=9, rgb=muted)
     p1.text(380, 736, f"Account: {account['account_number']}", size=10, bold=True, rgb=indigo)
     p1.text(380, 718, f"Status: {account['status']}", size=9, bold=True, rgb=green if account["status"] == "ACTIVE" else red)
 

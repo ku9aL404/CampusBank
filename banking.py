@@ -62,13 +62,9 @@ def register_student(student_id: str, name: str, course: str, year: int,
     """Create a student and account; return the generated account number."""
     student_id = student_id.strip().upper()
     name, course = name.strip(), course.strip()
-    email, phone = email.strip().lower(), phone.strip()
-    if not all((student_id, name, course, email, phone)):
+    if not all((student_id, name, course, email.strip(), phone.strip())):
         raise ValueError("All student fields are required.")
-    if "@" not in email or "." not in email.rsplit("@", 1)[-1]:
-        raise ValueError("Enter a valid email address.")
-    if not phone.isdigit() or not 8 <= len(phone) <= 15:
-        raise ValueError("Phone number must contain 8 to 15 digits.")
+    email, phone = _validate_contact(email, phone)
     if isinstance(year, bool) or not isinstance(year, int) or not 1 <= year <= 8:
         raise ValueError("Year must be a number between 1 and 8.")
     validate_pin(pin)
@@ -76,26 +72,29 @@ def register_student(student_id: str, name: str, course: str, year: int,
         raise ValueError("Opening deposit cannot be negative.")
     salt, pin_hash = hash_secret(pin)
     created = now_text()
-    with get_connection() as conn:
-        account_number = _new_account_number(conn)
-        conn.execute(
-            "INSERT INTO students VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (student_id, name, course, year, email, phone, created),
-        )
-        conn.execute(
-            """INSERT INTO accounts
-               (account_number, student_id, balance, pin_salt, pin_hash, status, created_at)
-               VALUES (?, ?, ?, ?, ?, 'ACTIVE', ?)""",
-            (account_number, student_id, opening_deposit, salt, pin_hash, created),
-        )
-        if opening_deposit > 0:
+    try:
+        with get_connection() as conn:
+            account_number = _new_account_number(conn)
             conn.execute(
-                """INSERT INTO transactions
-                   (account_number, transaction_type, amount, balance_after,
-                    related_account, note, created_at)
-                   VALUES (?, 'OPENING_DEPOSIT', ?, ?, NULL, 'Opening deposit', ?)""",
-                (account_number, opening_deposit, opening_deposit, created),
+                "INSERT INTO students VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (student_id, name, course, year, email, phone, created),
             )
+            conn.execute(
+                """INSERT INTO accounts
+                   (account_number, student_id, balance, pin_salt, pin_hash, status, created_at)
+                   VALUES (?, ?, ?, ?, ?, 'ACTIVE', ?)""",
+                (account_number, student_id, opening_deposit, salt, pin_hash, created),
+            )
+            if opening_deposit > 0:
+                conn.execute(
+                    """INSERT INTO transactions
+                       (account_number, transaction_type, amount, balance_after,
+                        related_account, note, created_at)
+                       VALUES (?, 'OPENING_DEPOSIT', ?, ?, NULL, 'Opening deposit', ?)""",
+                    (account_number, opening_deposit, opening_deposit, created),
+                )
+    except sqlite3.IntegrityError as exc:
+        raise ValueError("A student with this Student ID or email already exists.") from exc
     return account_number
 
 
@@ -527,7 +526,18 @@ def list_audit_logs(limit: int = 250, search: str = "", action: str = "") -> lis
 def _validate_contact(email: str, phone: str) -> tuple[str, str]:
     clean_email = email.strip().lower()
     clean_phone = phone.strip()
-    if not clean_email or "@" not in clean_email or "." not in clean_email.rsplit("@", 1)[-1]:
+    local, sep, domain = clean_email.partition("@")
+    if (
+        not sep
+        or not local
+        or not domain
+        or any(ch.isspace() for ch in clean_email)
+        or "@" in domain
+        or "." not in domain
+        or domain.startswith(".")
+        or domain.endswith(".")
+        or ".." in domain
+    ):
         raise ValueError("Enter a valid email address.")
     if not clean_phone.isdigit() or not 8 <= len(clean_phone) <= 15:
         raise ValueError("Phone number must contain 8 to 15 digits.")
@@ -792,6 +802,7 @@ def create_fee(
     payment_type = payment_type.strip()
     if not payment_type:
         raise ValueError("Enter a fee type.")
+    due_date = due_date.strip()
     if due_date:
         try:
             datetime.strptime(due_date, "%Y-%m-%d")

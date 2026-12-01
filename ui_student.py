@@ -571,7 +571,7 @@ class StudentDashboardView(SidebarShell):
                 bg=ERROR_SOFT if error else SUCCESS_SOFT,
                 fg=ERROR if error else SUCCESS,
             )
-            feedback.pack(fill="x", pady=(0, 10))
+            feedback.pack(fill="x", pady=(0, 10), before=form)
 
         form = tk.Frame(op_card.body, bg=WHITE)
         form.pack(fill="x")
@@ -712,12 +712,16 @@ class StudentDashboardView(SidebarShell):
             )
             if not path:
                 return
-            export_csv(
-                path,
-                ["Date/Time", "Type", "Amount (INR)", "Balance After (INR)", "Related Account", "Note"],
-                rows,
-                ["created_at", "transaction_type", "amount", "balance_after", "related_account", "note"],
-            )
+            try:
+                export_csv(
+                    path,
+                    ["Date/Time", "Type", "Amount (INR)", "Balance After (INR)", "Related Account", "Note"],
+                    rows,
+                    ["created_at", "transaction_type", "amount", "balance_after", "related_account", "note"],
+                )
+            except OSError as exc:
+                messagebox.showerror("Export Failed", str(exc), parent=self)
+                return
             messagebox.showinfo("Exported", f"Transactions saved to:\n{path}", parent=self)
 
         make_button(
@@ -873,7 +877,8 @@ class StudentDashboardView(SidebarShell):
             font=(FONT_FAMILY, 9, "bold"), anchor="w", padx=10, pady=6,
         )
 
-        tk.Label(add_card.body, text="Category", bg=WHITE, fg=TEXT, font=(FONT_FAMILY, 9, "bold"), anchor="w").pack(fill="x")
+        cat_lbl = tk.Label(add_card.body, text="Category", bg=WHITE, fg=TEXT, font=(FONT_FAMILY, 9, "bold"), anchor="w")
+        cat_lbl.pack(fill="x")
         cat_combo = ttk.Combobox(add_card.body, values=EXPENSE_CATEGORIES, width=30)
         cat_combo.set("Food")
         cat_combo.pack(fill="x", pady=(3, 8))
@@ -893,7 +898,7 @@ class StudentDashboardView(SidebarShell):
                 add_expense(self.student_id, cat_combo.get(), amount, desc_entry.get())
             except (ValueError, RuntimeError, sqlite3.Error) as exc:
                 err_lbl.configure(text=str(exc))
-                err_lbl.pack(fill="x", pady=(0, 8))
+                err_lbl.pack(fill="x", pady=(0, 8), before=cat_lbl)
                 return
             self.refresh_current()
             messagebox.showinfo(
@@ -985,9 +990,16 @@ class StudentDashboardView(SidebarShell):
                 title_lbl = "Overall Monthly Budget" if item["category"] == "OVERALL" else f"{item['category']} Budget"
                 tk.Label(top_b, text=title_lbl, bg=BG, fg=NAVY, font=(FONT_FAMILY, 9, "bold")).pack(side="left")
                 status_badge(top_b, item["status"], status="OVERDUE" if item["status"] == "EXCEEDED" else ("PENDING" if item["status"] == "WARNING" else "ACTIVE")).pack(side="left", padx=8)
+                def remove_budget(cat: str = item["category"]) -> None:
+                    try:
+                        delete_budget(self.student_id, cat, budgets["month"])
+                    except (ValueError, RuntimeError, sqlite3.Error) as exc:
+                        messagebox.showerror("Budget Error", str(exc), parent=self)
+                        return
+                    self.refresh_current()
+
                 make_button(
-                    top_b, "Remove",
-                    lambda c=item["category"]: (delete_budget(self.student_id, c, budgets["month"]), self.refresh_current()),
+                    top_b, "Remove", remove_budget,
                     variant="secondary", padx=8, pady=2, font_size=8,
                 ).pack(side="right")
                 tk.Label(
@@ -1037,12 +1049,16 @@ class StudentDashboardView(SidebarShell):
             )
             if not path:
                 return
-            export_csv(
-                path,
-                ["Date/Time", "Category", "Amount (INR)", "Description"],
-                expenses,
-                ["created_at", "category", "amount", "description"],
-            )
+            try:
+                export_csv(
+                    path,
+                    ["Date/Time", "Category", "Amount (INR)", "Description"],
+                    expenses,
+                    ["created_at", "category", "amount", "description"],
+                )
+            except OSError as exc:
+                messagebox.showerror("Export Failed", str(exc), parent=self)
+                return
             messagebox.showinfo("Exported", f"Expenses saved to:\n{path}", parent=self)
 
         make_button(
@@ -1088,12 +1104,16 @@ class StudentDashboardView(SidebarShell):
             )
             if not path:
                 return
-            export_csv(
-                path,
-                ["Date/Time", "Type", "Amount (INR)", "Balance After (INR)", "Related Account", "Note"],
-                stmt["transactions"],
-                ["created_at", "transaction_type", "amount", "balance_after", "related_account", "note"],
-            )
+            try:
+                export_csv(
+                    path,
+                    ["Date/Time", "Type", "Amount (INR)", "Balance After (INR)", "Related Account", "Note"],
+                    stmt["transactions"],
+                    ["created_at", "transaction_type", "amount", "balance_after", "related_account", "note"],
+                )
+            except OSError as exc:
+                messagebox.showerror("Export Failed", str(exc), parent=self)
+                return
             messagebox.showinfo("Exported", f"Monthly statement saved to:\n{path}", parent=self)
 
         def export_stmt_pdf():
@@ -1177,7 +1197,8 @@ class StudentDashboardView(SidebarShell):
             font=(FONT_FAMILY, 9, "bold"), anchor="w", padx=10, pady=6,
         )
 
-        tk.Label(pin_card.body, text="Current PIN", bg=WHITE, fg=TEXT, font=(FONT_FAMILY, 9, "bold"), anchor="w").pack(fill="x")
+        pin_first_lbl = tk.Label(pin_card.body, text="Current PIN", bg=WHITE, fg=TEXT, font=(FONT_FAMILY, 9, "bold"), anchor="w")
+        pin_first_lbl.pack(fill="x")
         old_e = ttk.Entry(pin_card.body, show="*")
         old_e.pack(fill="x", pady=(3, 8))
 
@@ -1193,7 +1214,7 @@ class StudentDashboardView(SidebarShell):
             err.pack_forget()
             if new_e.get().strip() != conf_e.get().strip():
                 err.configure(text="New PIN and confirmation do not match.")
-                err.pack(fill="x", pady=(0, 8))
+                err.pack(fill="x", pady=(0, 8), before=pin_first_lbl)
                 return
             if not confirm_action(
                 self, "Confirm PIN Change", "Update the login PIN for your CampusBank account?"
@@ -1203,7 +1224,7 @@ class StudentDashboardView(SidebarShell):
                 change_pin(self.account_number, old_e.get().strip(), new_e.get().strip())
             except (ValueError, RuntimeError, sqlite3.Error) as exc:
                 err.configure(text=str(exc))
-                err.pack(fill="x", pady=(0, 8))
+                err.pack(fill="x", pady=(0, 8), before=pin_first_lbl)
                 return
             old_e.delete(0, "end")
             new_e.delete(0, "end")
@@ -1225,7 +1246,8 @@ class StudentDashboardView(SidebarShell):
             font=(FONT_FAMILY, 9, "bold"), anchor="w", padx=10, pady=6,
         )
 
-        tk.Label(info_card.body, text="Budget Warning Threshold (50–95%)", bg=WHITE, fg=TEXT, font=(FONT_FAMILY, 9, "bold"), anchor="w").pack(fill="x")
+        pref_first_lbl = tk.Label(info_card.body, text="Budget Warning Threshold (50–95%)", bg=WHITE, fg=TEXT, font=(FONT_FAMILY, 9, "bold"), anchor="w")
+        pref_first_lbl.pack(fill="x")
         warn_e = ttk.Entry(info_card.body)
         warn_e.insert(0, str(prefs["budget_warning_pct"]))
         warn_e.pack(fill="x", pady=(3, 8))
@@ -1249,7 +1271,7 @@ class StudentDashboardView(SidebarShell):
                 update_student_preferences(self.student_id, pct, days, low_amt)
             except (ValueError, RuntimeError, sqlite3.Error) as exc:
                 pref_err.configure(text=str(exc))
-                pref_err.pack(fill="x", pady=(0, 8))
+                pref_err.pack(fill="x", pady=(0, 8), before=pref_first_lbl)
                 return
             messagebox.showinfo("Preferences Saved", "Account alert preferences updated.", parent=self)
 

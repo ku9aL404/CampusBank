@@ -79,18 +79,19 @@ class TestStudentAuthAndProfile(CampusBankTestCase):
             "S26CSE01", "Aarav", "B.Tech CSE", 1, "a@example.com", "9876543210", "1234", 0
         )
         # Duplicate student ID or email
-        with self.assertRaises(Exception):
+        with self.assertRaises(ValueError):
             banking.register_student(
                 "S26CSE01", "Dup", "B.Tech CSE", 1, "other@example.com", "9876543211", "1234", 0
             )
-        with self.assertRaises(Exception):
+        with self.assertRaises(ValueError):
             banking.register_student(
                 "S26CSE02", "Dup Email", "B.Tech CSE", 1, "a@example.com", "9876543212", "1234", 0
             )
-        with self.assertRaises(ValueError):
-            banking.register_student(
-                "S26CSE03", "Bad Mail", "B.Tech CSE", 1, "invalid-email", "9876543213", "1234", 0
-            )
+        for bad_mail in ["invalid-email", "@example.com", "a@.com", "a@b.", "a b@example.com"]:
+            with self.assertRaises(ValueError):
+                banking.register_student(
+                    "S26CSE03", "Bad Mail", "B.Tech CSE", 1, bad_mail, "9876543213", "1234", 0
+                )
         with self.assertRaises(ValueError):
             banking.register_student(
                 "S26CSE04", "Bad Year", "B.Tech CSE", 9, "ok@example.com", "9876543214", "1234", 0
@@ -201,7 +202,7 @@ class TestFeesExpensesAndAdminStats(CampusBankTestCase):
         )
 
         fee1 = banking.create_fee("TEST001", "Library Fee", 200, "2026-11-30")
-        fee2 = banking.create_fee("TEST002", "Lab Fee", 300, "2026-12-01")
+        fee2 = banking.create_fee("TEST002", "Lab Fee", 300, " 2026-12-01 ")
         with self.assertRaises(ValueError):
             banking.create_fee("TEST001", "Bad Date", 100, "30-11-2026")
 
@@ -312,6 +313,8 @@ class TestPhase2Features(CampusBankTestCase):
         self.assertTrue(data.startswith(b"%PDF-1.4"))
         self.assertIn(b"%%EOF", data[-32:])
         self.assertIn(b"Page 2 of 2", data)
+        self.assertIn(b"Transactions \\(continued\\) -", data)
+        self.assertNotIn(b"Transactions \\(continued\\) ?", data)
 
     def test_student_profile_and_preferences(self):
         updated = banking.update_student_profile("P2001", "priya.new@example.com", "9988776655")

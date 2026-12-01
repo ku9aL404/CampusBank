@@ -281,7 +281,7 @@ class AuthPortal(tk.Frame):
         def submit():
             try:
                 year_val = parse_whole_amount(f_year.get(), "Academic year")
-                dep_val = parse_whole_amount(f_dep.get() or "0", "Opening deposit", allow_zero=True)
+                dep_val = parse_whole_amount(f_dep.get().strip() or "0", "Opening deposit", allow_zero=True)
                 acct = register_student(
                     f_id.get(),
                     f_name.get(),
@@ -383,7 +383,7 @@ class AuthPortal(tk.Frame):
 
         def submit(_event=None):
             username = u_entry.get().strip()
-            password = p_entry.get().strip()
+            password = p_entry.get()
             if not username or not password:
                 self._set_banner("Enter both admin username and password.")
                 return

@@ -313,6 +313,7 @@ class ScrollablePage(tk.Frame):
         self.canvas.bind("<Configure>", self._sync_width)
         self.canvas.bind("<Enter>", self._bind_wheel)
         self.canvas.bind("<Leave>", self._unbind_wheel)
+        self.bind("<Destroy>", self._on_destroy)
 
     def _sync_scroll_region(self, _event=None) -> None:
         self.canvas.configure(scrollregion=self.canvas.bbox("all"))
@@ -329,6 +330,13 @@ class ScrollablePage(tk.Frame):
 
     def _unbind_wheel(self, _event=None) -> None:
         self.canvas.unbind_all("<MouseWheel>")
+
+    def _on_destroy(self, event) -> None:
+        if event.widget is self:
+            try:
+                self.unbind_all("<MouseWheel>")
+            except tk.TclError:
+                pass
 
 
 class DataTable(tk.Frame):
@@ -639,12 +647,13 @@ def show_receipt_dialog(parent: tk.Misc, receipt: dict) -> None:
 
 
 def _center_modal(win: tk.Toplevel, parent: tk.Misc) -> None:
+    top = parent.winfo_toplevel()
     win.update_idletasks()
-    parent.update_idletasks()
-    x = parent.winfo_rootx() + max(20, (parent.winfo_width() - win.winfo_width()) // 2)
-    y = parent.winfo_rooty() + max(20, (parent.winfo_height() - win.winfo_height()) // 2)
+    top.update_idletasks()
+    x = top.winfo_rootx() + max(20, (top.winfo_width() - win.winfo_width()) // 2)
+    y = top.winfo_rooty() + max(20, (top.winfo_height() - win.winfo_height()) // 2)
     win.geometry(f"+{x}+{y}")
-    win.transient(parent)
+    win.transient(top)
     win.grab_set()
 
 
