@@ -86,7 +86,9 @@ def _new_account_number(conn) -> str:
 
 def register_student(student_id: str, name: str, course: str, year: int,
                      email: str, phone: str, pin: str,
-                     opening_deposit: int = 0) -> str:
+                     opening_deposit: int = 0,
+                     security_question: str = "",
+                     security_answer: str = "") -> str:
     """Create a student and account; return the generated account number."""
     student_id = student_id.strip().upper()
     name, course = name.strip(), course.strip()
@@ -99,6 +101,13 @@ def register_student(student_id: str, name: str, course: str, year: int,
     if isinstance(opening_deposit, bool) or not isinstance(opening_deposit, int) or opening_deposit < 0:
         raise ValueError("Opening deposit cannot be negative.")
     salt, pin_hash = hash_secret(pin)
+    security_question = security_question.strip()
+    security_answer = security_answer.strip().lower()
+    answer_salt = answer_hash = ""
+    if security_question or security_answer:
+        if not security_question or not security_answer:
+            raise ValueError("Choose a security question and enter your answer.")
+        answer_salt, answer_hash = hash_secret(security_answer)
     created = now_text()
     try:
         with get_connection() as conn:
@@ -109,9 +118,12 @@ def register_student(student_id: str, name: str, course: str, year: int,
             )
             conn.execute(
                 """INSERT INTO accounts
-                   (account_number, student_id, balance, pin_salt, pin_hash, status, created_at)
-                   VALUES (?, ?, ?, ?, ?, 'ACTIVE', ?)""",
-                (account_number, student_id, opening_deposit, salt, pin_hash, created),
+                   (account_number, student_id, balance, pin_salt, pin_hash,
+                    security_question, security_answer_salt, security_answer_hash,
+                    status, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?)""",
+                (account_number, student_id, opening_deposit, salt, pin_hash,
+                 security_question, answer_salt, answer_hash, created),
             )
             if opening_deposit > 0:
                 conn.execute(
@@ -1163,3 +1175,48 @@ def admin_statistics() -> dict:
         "pending_fees": pending_row["cnt"],
         "pending_fees_amount": pending_row["total"],
     }
+
+
+def get_pin_recovery_question(account_number: str) -> str:
+    """Return the saved recovery question for an account."""
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT security_question FROM accounts WHERE account_number = ?",
+            (account_number.strip().upper(),),
+        ).fetchone()
+    if row is None:
+        raise ValueError("Account number was not found.")
+    question = row["security_question"] if row["security_question"] else ""
+    if not question:
+        raise ValueError("This account does not have PIN recovery set up.")
+    return question
+
+
+def reset_forgotten_pin(account_number: str, answer: str, new_pin: str) -> None:
+    """Reset a PIN after the account's recovery answer is verified."""
+    validate_pin(new_pin)
+    answer = answer.strip().lower()
+    if not answer:
+        raise ValueError("Enter the answer to your security question.")
+
+    account_number = account_number.strip().upper()
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT pin_salt, pin_hash, security_answer_salt, security_answer_hash, status "
+            "FROM accounts WHERE account_number = ?",
+            (account_number,),
+        ).fetchone()
+        if row is None:
+            raise ValueError("Account number was not found.")
+        if row["status"] != "ACTIVE":
+            raise ValueError(f"This account is {row['status'].lower()}.")
+        if not row["security_answer_salt"] or not row["security_answer_hash"]:
+            raise ValueError("This account does not have PIN recovery set up.")
+        if not verify_secret(answer, row["security_answer_salt"], row["security_answer_hash"]):
+            raise ValueError("Your security answer is incorrect.")
+
+        pin_salt, pin_hash = hash_secret(new_pin)
+        conn.execute(
+            "UPDATE accounts SET pin_salt = ?, pin_hash = ? WHERE account_number = ?",
+            (pin_salt, pin_hash, account_number),
+        )

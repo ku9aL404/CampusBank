@@ -8,8 +8,10 @@ from banking import (
     authenticate_admin,
     authenticate_student,
     create_admin,
+    get_pin_recovery_question,
     parse_whole_amount,
     register_student,
+    reset_forgotten_pin,
 )
 from ui_theme import (
     BG,
@@ -242,6 +244,63 @@ class AuthPortal(tk.Frame):
         make_button(
             self.form_host, "Sign In to Student Portal", submit, variant="primary", pady=10
         ).pack(fill="x", pady=(18, 4))
+        make_button(
+            self.form_host,
+            "Forgot PIN?",
+            lambda: self._open_forgot_pin(acct_entry.get().strip()),
+            variant="subtle",
+            pady=7,
+        ).pack(fill="x", pady=(4, 0))
+
+    def _open_forgot_pin(self, account_number: str) -> None:
+        if not account_number:
+            self._set_banner("Enter your account number before using Forgot PIN.")
+            return
+
+        try:
+            question = get_pin_recovery_question(account_number)
+        except (ValueError, sqlite3.Error) as exc:
+            self._set_banner(str(exc))
+            return
+
+        win = tk.Toplevel(self)
+        win.title("Forgot PIN")
+        win.configure(bg=BG)
+        win.transient(self)
+        win.grab_set()
+        card = tk.Frame(win, bg=WHITE, padx=24, pady=20)
+        card.pack(fill="both", expand=True, padx=20, pady=20)
+
+        tk.Label(card, text="Reset Forgotten PIN", bg=WHITE, fg=NAVY,
+                 font=(FONT_FAMILY, 13, "bold")).pack(fill="x")
+        tk.Label(card, text=question, bg=WHITE, fg=TEXT,
+                 font=(FONT_FAMILY, 10), wraplength=360, anchor="w",
+                 justify="left").pack(fill="x", pady=(14, 4))
+        answer_entry = ttk.Entry(card)
+        answer_entry.pack(fill="x", pady=(0, 10))
+
+        tk.Label(card, text="New PIN (4–8 digits)", bg=WHITE, fg=TEXT,
+                 font=(FONT_FAMILY, 9, "bold")).pack(fill="x")
+        pin_entry = ttk.Entry(card, show="*")
+        pin_entry.pack(fill="x", pady=(3, 12))
+
+        feedback = tk.Label(card, text="", bg=ERROR_SOFT, fg=ERROR,
+                            font=(FONT_FAMILY, 9, "bold"), anchor="w",
+                            padx=10, pady=6)
+
+        def submit():
+            try:
+                reset_forgotten_pin(account_number, answer_entry.get(), pin_entry.get())
+            except (ValueError, sqlite3.Error) as exc:
+                feedback.configure(text=str(exc), bg=ERROR_SOFT, fg=ERROR)
+                feedback.pack(fill="x", pady=(0, 10))
+                return
+            feedback.configure(text="PIN reset successfully. You can sign in now.",
+                               bg=SUCCESS_SOFT, fg=SUCCESS)
+            feedback.pack(fill="x", pady=(0, 10))
+            win.after(800, win.destroy)
+
+        make_button(card, "Reset PIN", submit, variant="primary").pack(fill="x")
 
     def _build_register(self) -> None:
         tk.Label(
@@ -277,6 +336,8 @@ class AuthPortal(tk.Frame):
         f_phone = grid_field(2, 1, "Phone Number (8–15 digits)")
         f_pin = grid_field(3, 0, "Choose 4–8 Digit PIN", secret=True)
         f_dep = grid_field(3, 1, "Opening Deposit (₹, 0 allowed)", default="0")
+        f_question = grid_field(4, 0, "PIN Recovery Question")
+        f_answer = grid_field(4, 1, "Answer (used to reset PIN)", secret=True)
 
         def submit():
             try:
@@ -291,6 +352,8 @@ class AuthPortal(tk.Frame):
                     f_phone.get(),
                     f_pin.get().strip(),
                     dep_val,
+                    security_question=f_question.get(),
+                    security_answer=f_answer.get(),
                 )
             except (ValueError, RuntimeError, sqlite3.Error) as exc:
                 self._set_banner(str(exc))

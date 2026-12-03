@@ -72,6 +72,9 @@ def initialize_database():
                 balance INTEGER NOT NULL DEFAULT 0 CHECK (balance >= 0),
                 pin_salt TEXT NOT NULL,
                 pin_hash TEXT NOT NULL,
+                security_question TEXT NOT NULL DEFAULT '',
+                security_answer_salt TEXT NOT NULL DEFAULT '',
+                security_answer_hash TEXT NOT NULL DEFAULT '',
                 status TEXT NOT NULL DEFAULT 'ACTIVE'
                     CHECK (status IN ('ACTIVE', 'BLOCKED', 'CLOSED')),
                 created_at TEXT NOT NULL,
@@ -164,6 +167,18 @@ def initialize_database():
             CREATE INDEX IF NOT EXISTS idx_audit_created
                 ON audit_logs(created_at);
         """)
+
+        account_columns = {
+            row[1] for row in conn.execute("PRAGMA table_info(accounts)").fetchall()
+        }
+        migrations = {
+            "security_question": "ALTER TABLE accounts ADD COLUMN security_question TEXT NOT NULL DEFAULT ''",
+            "security_answer_salt": "ALTER TABLE accounts ADD COLUMN security_answer_salt TEXT NOT NULL DEFAULT ''",
+            "security_answer_hash": "ALTER TABLE accounts ADD COLUMN security_answer_hash TEXT NOT NULL DEFAULT ''",
+        }
+        for column, sql in migrations.items():
+            if column not in account_columns:
+                conn.execute(sql)
 
 
 def create_backup(destination: str | Path) -> str:

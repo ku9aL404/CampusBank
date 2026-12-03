@@ -114,6 +114,21 @@ class TestStudentAuthAndProfile(CampusBankTestCase):
         banking.change_pin(acct, "1111", "2222")
         self.assertEqual(banking.authenticate_student(acct, "2222")["name"], "Riya")
 
+    def test_forgotten_pin_recovery(self):
+        account = banking.register_student(
+            "SREC001", "Recovery Student", "BCA", 1,
+            "recover@example.com", "9876543210", "1234",
+            100, "What is your favourite city?", "Mumbai",
+        )
+        self.assertEqual(
+            banking.get_pin_recovery_question(account),
+            "What is your favourite city?",
+        )
+        with self.assertRaises(ValueError):
+            banking.reset_forgotten_pin(account, "Wrong answer", "5678")
+        banking.reset_forgotten_pin(account, "mumbai", "5678")
+        self.assertEqual(banking.authenticate_student(account, "5678")["account_number"], account)
+
 
 class TestBankingOperationsAndIntegrity(CampusBankTestCase):
     def setUp(self):
