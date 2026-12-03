@@ -28,7 +28,6 @@ from ui_theme import (
     ERROR_SOFT,
     FONT_FAMILY,
     INDIGO,
-    INDIGO_SOFT,
     MUTED,
     NAVY,
     RoundedCard,
@@ -43,7 +42,6 @@ from ui_theme import (
     confirm_action,
     format_rupees,
     make_button,
-    status_badge,
 )
 
 ADMIN_NAV = [
@@ -806,8 +804,7 @@ class AdminDashboardView(SidebarShell):
                     ("Students", str(summary["students"])),
                     ("Accounts", str(summary["accounts"])),
                     ("Transactions", str(summary["transactions"])),
-                    ("College Fees", str(summary["college_payments"])),
-                    ("Expenses", str(summary["expenses"])),
+                    ("College Fees", str(summary["expenses"])),
                 ],
                 confirm_text="Restore Database",
                 danger=True,

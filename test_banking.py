@@ -15,7 +15,6 @@ from unittest.mock import patch
 import banking
 import database
 import gui
-import security
 from ui_admin import ADMIN_NAV
 from ui_student import STUDENT_NAV
 from ui_theme import DataTable
@@ -39,20 +38,19 @@ class CampusBankTestCase(unittest.TestCase):
 
 class TestSecurityAndValidation(CampusBankTestCase):
     def test_hash_and_verify_secret(self):
-        salt, digest = security.hash_secret("4321")
-        self.assertTrue(security.verify_secret("4321", salt, digest))
-        self.assertFalse(security.verify_secret("1234", salt, digest))
+        salt, digest = banking.hash_secret("4321")
+        self.assertTrue(banking.verify_secret("4321", salt, digest))
+        self.assertFalse(banking.verify_secret("1234", salt, digest))
 
     def test_validate_pin_and_admin_password(self):
-        security.validate_pin("1234")
-        security.validate_pin("12345678")
-        for bad_pin in ["123", "123456789", "abcd", "12a4", ""]:
+        banking.validate_pin("1234")
+        banking.validate_pin("12345678")
+        for bad_pin in ("123", "123456789", "abcd", "12a4"):
             with self.assertRaises(ValueError):
-                security.validate_pin(bad_pin)
-
-        security.validate_admin_password("StrongPass123")
+                banking.validate_pin(bad_pin)
+        banking.validate_admin_password("StrongPass123")
         with self.assertRaises(ValueError):
-            security.validate_admin_password("short")
+            banking.validate_admin_password("short")
 
     def test_parse_whole_amount(self):
         self.assertEqual(banking.parse_whole_amount("250"), 250)

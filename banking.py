@@ -3,11 +3,39 @@ import csv
 from datetime import datetime, timedelta
 from pathlib import Path
 import secrets
+import hashlib
+import hmac
 import sqlite3
 from database import create_backup, get_connection, restore_backup, validate_backup
 from pdf_statement import generate_statement_pdf
-from security import hash_secret, validate_pin, verify_secret
 
+
+# Password and PIN security helpers
+PIN_ITERATIONS = 240_000
+
+
+def hash_secret(secret: str) -> tuple[str, str]:
+    """Create a random salt and a PBKDF2-SHA256 hash for a PIN/password."""
+    salt = secrets.token_bytes(16)
+    digest = hashlib.pbkdf2_hmac("sha256", secret.encode("utf-8"), salt, PIN_ITERATIONS)
+    return salt.hex(), digest.hex()
+
+
+def verify_secret(secret: str, salt_hex: str, expected_hash: str) -> bool:
+    """Check a PIN/password safely using constant-time comparison."""
+    salt = bytes.fromhex(salt_hex)
+    digest = hashlib.pbkdf2_hmac("sha256", secret.encode("utf-8"), salt, PIN_ITERATIONS).hex()
+    return hmac.compare_digest(digest, expected_hash)
+
+
+def validate_pin(pin: str) -> None:
+    if not pin.isdigit() or not 4 <= len(pin) <= 8:
+        raise ValueError("PIN must contain 4 to 8 digits.")
+
+
+def validate_admin_password(password: str) -> None:
+    if len(password) < 10:
+        raise ValueError("Admin password must be at least 10 characters long.")
 
 CREDIT_TYPES = {"OPENING_DEPOSIT", "DEPOSIT", "TRANSFER_IN"}
 DEBIT_TYPES = {"WITHDRAWAL", "TRANSFER_OUT", "COLLEGE_FEE"}
@@ -225,7 +253,6 @@ def transfer(sender_number: str, receiver_number: str, amount: int) -> tuple[int
 
 
 def change_pin(account_number: str, old_pin: str, new_pin: str) -> None:
-    from security import validate_pin
     validate_pin(new_pin)
     with get_connection() as conn:
         row = conn.execute("SELECT * FROM accounts WHERE account_number = ?",

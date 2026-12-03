@@ -37,7 +37,6 @@ from ui_theme import (
     ERROR_SOFT,
     FONT_FAMILY,
     INDIGO,
-    INDIGO_SOFT,
     MUTED,
     NAVY,
     RoundedCard,
@@ -635,7 +634,7 @@ class StudentDashboardView(SidebarShell):
                         confirm_text="Send Money",
                     ):
                         return
-                    sender_bal, _recv_bal = transfer(self.account_number, receiver, amount)
+                    sender_bal, _ = transfer(self.account_number, receiver, amount)
                     msg = (
                         f"Transferred {format_rupees(amount)} to {receiver}. "
                         f"New balance: {format_rupees(sender_bal)}."
